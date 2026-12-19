@@ -49,6 +49,34 @@ Fixed ใน `src/` เท่านั้น — ยังไม่แก้ใ�
 
 ดู `#persona-separation` ด้านล่าง
 
+### ✅ Bug 9: Hurst ตอบ "Trending" กับข้อมูลสุ่มล้วน {#bug-9-hurst-bias}
+
+Root cause: R/S บน segment สั้น (lags 2–19) มี small-sample bias — slope ดิบของ iid noise ≈ 0.65
+ไม่ใช่ 0.5 → เทียบกับ threshold 0.55 แล้วได้ "Trending" 100% (1,000/1,000 random series, 250 วัน)
+
+Fix: หาร R/S ด้วย expected value ของข้อมูลอิสระ (Anis & Lloyd 1976) ก่อน fit — noise เฉลี่ย 0.50
+threshold และ lags เดิมไม่เปลี่ยน รวมโค้ด R/S ที่ซ้ำ 2 ชุดเป็น `_rs_hurst()` ตัวเดียว (ชุดเดิมทิ้ง
+segment สุดท้ายเมื่อหารลงตัว → IC/IR ขยับเล็กน้อย) และ Rolling Hurst แสดง "Stable" เมื่อ
+|recent − early| < 0.09 (95% ของ noise อยู่ใต้ค่านี้) แทนการบังคับเลือก Rising/Falling เสมอ
+
+ข้อจำกัดที่เหลือ: random series ~7% ยังข้าม threshold, และ regime อ่อนๆ (H จริง 0.6) ถูกจับได้แค่ ~35%
+Guard: `tests/test_hurst.py` (offline)
+
+> **บทเรียน:** metric ทุกตัวต้องทดสอบกับ **null data (noise)** ก่อนใช้ threshold จากตำรา
+
+### ✅ Bug 10: IC ขึ้น "Strong" กับข้อมูลสุ่มล้วน {#bug-10-ic-overlap}
+
+Root cause: signal 20 วันกับ forward return 5 วันของวันติดกันซ้อนทับกัน → sample ไม่อิสระ แต่
+Spearman p-value สมมติว่าอิสระ (noise ได้ p<0.05 ~30%) และ label ดูแค่ |IC| ≥ 0.10 ไม่ดู p เลย
+(noise ได้ "Strong" ~40%)
+
+Fix: `_ic_with_pvalue()` — p-value จาก circular shift (เลื่อน signal ≥ 25 วัน: autocorrelation อยู่ครบ
+แต่ความสัมพันธ์ขาด) → noise ได้ p<0.05 ~5% (normal / t3 / GARCH, ชุดละ 600) ถ้า p ≥ 0.05 ขึ้น
+"Not significant" และไม่ให้ label กับ IR
+
+ข้อจำกัดที่เหลือ: ข้อมูล 1 ปีมี power ต่ำ — ความสัมพันธ์จริงระดับ 0.2 จับได้แค่ ~24% ดังนั้น
+"Not significant" แปลว่า "ยังไม่มีหลักฐาน" ไม่ใช่ "พิสูจน์แล้วว่าไม่มี"
+
 ---
 
 ## System prompt fix — UC-2a/UC-2b persona separation {#persona-separation} (✅ done)

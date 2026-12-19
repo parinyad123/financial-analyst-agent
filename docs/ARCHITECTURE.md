@@ -233,13 +233,17 @@ Output: revenue, net income, profit margin, revenue growth YoY, EPS, D/E
 @traceable(name="calc_hurst_exponent", run_type="tool",
            tags=["quant", "regime-detection"], client=ls_client)
 ```
-R/S analysis, lags 2–20, 1Y daily log returns
+R/S analysis, lags 2–19, 1Y daily log returns, แก้ small-sample bias ด้วย Anis-Lloyd
+(`H = 0.5 + slope ของ log(R/S ÷ E[R/S])`) — ดู `docs/POSTMORTEMS.md#bug-9-hurst-bias`
 H > 0.55 → Trending | H < 0.45 → Mean-Reverting | else → Random Walk
 
 **Output includes (v1.5):**
-- IC Score = Spearman(rolling Hurst 20d, fwd return 5d) — quality: Strong/Usable/Weak
+- IC Score = Spearman(rolling Hurst 20d, fwd return 5d) — quality: Strong/Usable/Weak,
+  หรือ "Not significant" เมื่อ circular-shift p ≥ 0.05 (ดู `docs/POSTMORTEMS.md#bug-10-ic-overlap`)
 - IR = mean(IC_monthly) / std(IC_monthly) — consistency: IR > 0.5 usable, > 1.0 strong
-- Rolling Hurst (window=126d, step=5d): early → recent trend (↗ Rising / ↘ Falling)
+  (ไม่ให้ label ถ้า IC ไม่ significant)
+- Rolling Hurst (window=126d, step=5d): early → recent trend
+  (Rising / Falling / Stable เมื่อเปลี่ยนน้อยกว่า 0.09 = อยู่ในระดับ noise)
 - Graceful: ทุก metric มี try/except — ถ้า data ไม่พอ → skip ไม่ fail
 
 ### analyze_portfolio_risk ✅ `src/tools/portfolio_risk.py` (v1.5 + Risk Contribution complete)

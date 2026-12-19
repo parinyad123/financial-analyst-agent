@@ -64,9 +64,10 @@ All tool calls are traced end-to-end in LangSmith. Every numeric claim in an age
 
 **Hurst Exponent (R/S analysis)** classifies the current price regime:
 - `H > 0.55` → Trending · `H < 0.45` → Mean-reverting · else → Random walk
+- **Small-sample bias is corrected** (Anis-Lloyd expected R/S). The raw R/S slope scores pure noise at ~0.65 and would label every stock "Trending"; after correction noise averages 0.50, with roughly 7% of random series still crossing either threshold (`tests/test_hurst.py`).
 - **Rolling Hurst** (126-day window) shows whether the regime is strengthening or fading — a single point can't tell you that.
 
-**Information Coefficient (IC)** — Spearman correlation between rolling Hurst and forward 5-day returns — measures whether the regime signal actually has predictive power, not just a plausible-looking number.
+**Information Coefficient (IC)** — Spearman correlation between rolling Hurst and forward 5-day returns — measures whether the regime signal actually has predictive power, not just a plausible-looking number. Significance comes from a circular-shift test, because consecutive days share overlapping windows: the textbook p-value flagged ~30% of pure-noise series, this one ~5%. An IC that fails it is reported as "Not significant" whatever its size.
 
 **Information Ratio (IR)** = mean(IC) / std(IC) — because a single IC reading can be noise. This is the metric that catches a "strong-looking" IC that isn't actually consistent over time.
 
@@ -197,7 +198,8 @@ A keyword blocklist turned out to be fragile: an early guardrail banned describi
 ### Running tests
 
 ```bash
-uv run python -m pytest tests/test_routing_regression.py -s -v
+uv run python -m pytest tests/test_hurst.py -v                  # offline, no API keys
+uv run python -m pytest tests/test_routing_regression.py -s -v  # needs API keys
 ```
 
 13 routing regression cases verify that the agent calls the correct tool(s) for a given query — covering under-trigger guards (news queries that must call `search_market_news`), over-trigger guards (numeric queries that must *not* trigger news), multi-tool co-triggering, exact-match regression for the original single-stock use case, and the deterministic portfolio-id pre-route (a saved-portfolio query with risk/stop-loss phrasing must route to `track_portfolio`, not `analyze_portfolio_risk`). All 13 pass — the former P/E over-fetch limitation is now fixed structurally by the `StateGraph` planner (see [Design Decisions](#design-decisions)), and a separate consistency test re-runs the P/E case 5× to confirm the fundamentals-only route is deterministic, not luck.

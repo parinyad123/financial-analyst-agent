@@ -137,3 +137,8 @@
   thread isolation, **stale-number** (ถามราคาซ้ำ = เรียก tool ใหม่), persona separation ข้าม turn
 - [x] Verify: regression **13/13** + case5 consistency 5/5 + stoploss filter + multi-turn 4/4 ผ่านหมด
   (test เดิมต้องส่ง `thread_id` ต่อ case — checkpointer บังคับ)
+
+## Fix — Hurst small-sample bias + IC significance ✅
+- [x] `_rs_hurst()` แก้ bias ด้วย Anis-Lloyd (noise: H 0.65 → 0.50) + Rolling Hurst มีสถานะ "Stable"
+- [x] IC p-value จาก circular-shift test (noise ได้ "Strong" ~40% → ~5%) + IR ไม่ให้ label ถ้า IC ไม่ significant
+- [x] `tests/test_hurst.py` (8 tests, offline) — รายละเอียด: `docs/POSTMORTEMS.md#bug-9-hurst-bias`, `#bug-10-ic-overlap`
